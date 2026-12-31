@@ -1,1 +1,1 @@
-{"id":"./","name":"Сумеречный лес","short_name":"Лес","start_url":"./","scope":"./","display":"standalone","background_color":"#10171b","theme_color":"#161d22","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml"}],"orientation":"landscape"}
+{"id":"./","name":"Сумеречный лес","short_name":"Лес","start_url":"./","scope":"./","display":"fullscreen","background_color":"#10171b","theme_color":"#161d22","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml"}],"orientation":"landscape","display_override":["fullscreen","standalone"]}
