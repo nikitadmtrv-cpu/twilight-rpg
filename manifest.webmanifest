@@ -1,1 +1,27 @@
-{"id":"./","name":"Гиперион: Сигнал из будущего","short_name":"Гиперион","start_url":"./","scope":"./","display":"fullscreen","background_color":"#10171b","theme_color":"#161d22","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml"}],"orientation":"landscape","display_override":["fullscreen","standalone"]}
+{
+  "id": "./",
+  "name": "Гиперион: Сигнал из будущего",
+  "short_name": "Гиперион",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#130f1e",
+  "theme_color": "#170f22",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    }
+  ],
+  "orientation": "landscape",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ]
+}
