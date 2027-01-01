@@ -22,7 +22,7 @@ function show(dialog){
 }
 function resume(){
   $('veil').hidden=true;$('hud').hidden=false;
-  stopInput();opened='';nextHud=0;save();
+  stopInput();opened='';nextHud=0;drawHUD();save();
 }
 function box(n,title,body,terms,choices){
   show(true);
@@ -64,7 +64,7 @@ function converse(n){
 }
 function activate(){
   const z=p.zone,[title,body]=messages[z];
-  if(alive(z).length) return say('Охрана у терминала • осталось '+alive(z).length);
+  if(!p.cleared[z]&&guards(z).length) return say('Охрана у терминала • осталось '+guards(z).length);
   const set=(ending)=>{
     if(!p.cleared[z]){
       p.cleared[z]=true;p.chapter=Math.max(p.chapter,z-2);p.weapon++;p.pots+=4;restore();
@@ -90,9 +90,17 @@ function interact(){
   else take(o);
 }
 function defeat(){
-  box(null,'Связь потеряна','Запись твоего голоса снова звучит в космопорту.','Все задания, находки и победы сохранены.',[['Вернуться в Китс',()=>{resume();revive()}]]);
+  box(null,'Связь потеряна','Запись твоего голоса снова звучит в космопорту.',p.loss?'Вернись за тайником · '+p.loss.gold+' монет · '+regions[p.loss.z][1]:'Все задания, находки и победы сохранены.',[['Вернуться в Китс',()=>{resume();revive()}]]);
+}
+function switchClass(){
+  p.heroClass=mage()?'warrior':'mage';flash=0;syncClass();save();
 }
 function syncClass(){
+  const id=selectedSkill();
+  $('skillIcon').setAttribute('href','#'+['star','sword','shield','star','spell','star'][id]);
+  str('skillName',talentData[id][0]);$('cast').setAttribute('aria-label',talentData[id][0]);
+  str('difficulty','Сложность · '+modes[p.mode]+(p.hunt?' · идёт охота':''));
+  $('difficulty').disabled=!!p.hunt;
   $('attack').classList.toggle('magic',mage());
   $('resource').classList.toggle('mp',mage());
   $('resourceIcon').setAttribute('href',mage()?'#star':'#shield');
@@ -111,13 +119,19 @@ function exits(){
   }
 }
 function drawHUD(){
-  str('hpText','HP  '+Math.ceil(p.hp)+' / '+p.max);
-  $('hpFill').style.width=100*p.hp/p.max+'%';
+  str('hpText','HP  '+Math.ceil(p.hp)+' / '+maxHealth());
+  str('charges',String(p.cells));
+  $('xpFill').style.width=(100*p.xp/(60*p.level))+'%';
+  str('xpText','УР. '+p.level+'   ·   '+p.xp+' / '+(60*p.level)+(p.skillPts+p.statPts?'    ＋':''));
+  $('experience').classList.toggle('upgradeable',!!(p.skillPts+p.statPts));
+  str('cooldown',skillCD>0?skillCD.toFixed(1):'');
+  $('cast').classList.toggle('spent',skillCD>0||(mage()?p.mp:p.cp)<talentData[selectedSkill()][3]);
+  $('hpFill').style.width=100*p.hp/maxHealth()+'%';
   const val=mage()?p.mp:p.cp, max=mage()?maxMP():maxCP();
   str('resourceText',(mage()?'MP  ':'CP  ')+Math.ceil(val)+' / '+max);
   $('resourceFill').style.width=100*val/max+'%';
   str('pots',String(p.pots));
-  str('district','ГИПЕРИОН  ✦  УР. '+p.level);
+  str('district',p.hunt?.z===p.zone?'ОХОТА '+p.hunt.depth+'  ·  '+p.hunt.wave+'/3  ·  ЦЕЛЕЙ '+huntMobs().length:'ГИПЕРИОН  ✦  ВРАГОВ '+alive(p.zone).length);
   $('attack').classList.toggle('swinging',flash>0);
   const o=nearby(),guide=guidance(),q=local(p,p.zone);
   radar();
@@ -126,7 +140,7 @@ function drawHUD(){
   str('actName',action);
   $('talk').setAttribute('aria-label',action);
   $('actIcon').setAttribute('href',o&&o.type!=='npc'?'#star':'#speech');
-  str('msg',time<until?notice:o&&o.type==='npc'?'◇  '+o.name+'  ·  '+quests[o.id].name:
+  str('msg',time<until?notice:armistice&&!p.kills&&p.zone===0?'Зажми атаку или нажми «'+talentData[selectedSkill()][0]+'»':o&&o.type==='npc'?'◇  '+o.name+'  ·  '+quests[o.id].name:
     o&&o.type==='item'?'◇  '+o.label:o?.type==='terminal'?'◇  '+messages[p.zone][0]:guide.txt);
   $('msg').classList.toggle('award',time<until||!!o);
   for(const dir of Object.keys(compass)){
@@ -164,6 +178,7 @@ function showMap(z=p.zone){
   str('mapStatus',!path?'Проход закрыт':path.length?'Путь  '+path.map(i=>compass[i][2]).join('  '):'Твой район');
   str('mapInfo',[gate(z),names.join('  ·  '),p.cleared[z]?'Терминал активен':'',z===p.zone?task(p.track).txt:''].filter(Boolean).join('\n'));
   str('stats','Ур. '+p.level+'  ·  Урон '+power()+'\nОпыт '+p.xp+' / '+p.level*60+'\nМонеты '+p.gold+'\nАптечки '+p.pots);
+  travelPanel(z);
   thumbnail(z);texture(z).then(()=>{if($('mapTitle').textContent===regions[z][0])thumbnail(z)}).catch(()=>{});
 }
 function journal(selected=p.track){
@@ -198,6 +213,9 @@ function pause(tab='atlas'){
     const chosen=b.dataset.tab===tab;
     b.classList.toggle('selected',chosen);$(b.dataset.tab).hidden=!chosen;
   }
+  syncClass();
+  if(tab==='heroPage')heroPage();
+  if(tab==='inventory')inventory(!p.bag.length&&Object.keys(p.gear).length?'gear':'bag',0);
   if(tab==='atlas')showMap();
   if(tab==='journal')journal();
   if(storageError)str('offline','Браузер запретил сохранение');
@@ -206,9 +224,11 @@ for(const b of document.querySelectorAll('[data-tab]')) b.onclick=()=>pause(b.da
 $('pauseToggle').onclick=()=>pause();
 $('resume').onclick=resume;
 $('talk').onclick=interact;$('heal').onclick=heal;
-$('classToggle').onclick=()=>{
-  p.heroClass=mage()?'warrior':'mage';flash=0;syncClass();save();
-};
+$('classToggle').onclick=switchClass;
+$('difficulty').onclick=difficulty;
+$('experience').onclick=()=>pause('heroPage');
+$('cast').onclick=unleash;
+$('cell').onclick=cell;
 $('reset').onclick=()=>box(null,'Начать заново?','Текущий прогресс, задания и награды будут сброшены.','',[
   ['Отмена',()=>pause('settings')],['Начать заново',()=>{resetCampaign();resume()}]]);
 function sliders(){

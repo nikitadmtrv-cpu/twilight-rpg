@@ -42,7 +42,7 @@ const messages = {
   5:['Обратный отсчёт','Хронодатчик ожил. По ту сторону долины кто-то уже принял твоё предупреждение. Осталось его отправить.'],
   6:['Сигнал из будущего','Ты просишь экспедицию повернуть обратно. Сквозь треск прорывается знакомое «Принято». В космопорту твой голос впервые слышит Галео.']
 };
-function spawn(z) {
+function storyPack(z) {
   // x / y percentages, health, sprite, name, elite
   const packs = {
     1:[[31,44,36,0,'Скарабей'],[64,36,36,1,'Гончая'],[51,73,36,1,'Гончая'],[73,60,36,0,'Разведчик']],
@@ -54,6 +54,38 @@ function spawn(z) {
   };
   return (packs[z]||[]).map(([x,y,hp,sprite,name,boss=false]) =>
     ({...pos(x,y,z),hp,max:hp,sprite,name,boss,cd:.5,wind:0}));
+}
+// Story targets stay defeated. Patrols have their own timers and never lock terminals.
+const danger=[1,2,3,4,5,6,8,2,2];
+const breeds=['Разведчик','Гончая','Сирена','Скорпион','Костолом','Автомат','Вестник','Клык'];
+const tribes=[[1,0,3],[0,1,2],[2,4,1],[3,1,5],[5,0,3],[2,6,0],[7,4,2],[0,2,1],[1,3,2]];
+const patrolPositions=[
+ [36,36],[52,37],[57,64],[24,52],[29,57],[72,44],[76,52],[48,78],[53,84],[47,19],[54,24],
+ [36,65],[62,34],[61,72],[16,48],[85,52],[49,50],[40,48]
+];
+const modNames=['Пламя','Лёд','Яд','Броня'];
+function patrol(z,i,rank=0,wave=0){
+  let [x,y]=patrolPositions[i];
+  if(z===0 && i===0){x=36;y=39}
+  if(z===0 && i===1){x=49;y=36}
+  const sprite=tribes[z][(i+wave)%3],elite=i===6||i===11||i===16;
+  const mod=elite?(z+i+wave)%4:-1;
+  const hp=Math.round((19+danger[z]**1.3*10)*(elite?2.15:1)*(1+1.15*rank));
+  return {...pos(x,y,z),hp,max:hp,sprite,name:breeds[sprite]+(elite?' · '+modNames[mod]:''),
+    home:i,wave,elite,mod,ranged:sprite===0||sprite===2,cd:1+(i%3)*.3,wind:0};
+}
+function populate(z,crew,rank=0){
+  const story=crew.filter(e=>e.home==null&&!e.hunt);
+  if(!story.length)story.push(...storyPack(z));
+  for(const e of story)e.core=true;
+  const count=z===0?11:18;
+  const group=Array.from({length:count},(_,i)=>crew.find(e=>e.home===i)||patrol(z,i,rank));
+  return story.concat(group,crew.filter(e=>e.hunt));
+}
+function spawn(z,rank=0){
+  const original=storyPack(z);
+  for(const e of original)e.max=e.hp=Math.round(e.max*(1+rank*1.4));
+  return populate(z,original,rank);
 }
 function fresh() {
   return {...pos(43,53),mapRevision:4,hp:100,max:100,heroClass:'warrior',mp:100,cp:60,
@@ -69,7 +101,7 @@ function restored(s) {
     if(Array.isArray(s.enemies)) old[s.zone]=s.enemies;
     a.visited={};
     for(const [k,pack] of Object.entries(old)){
-      const list=spawn(+k);
+      const list=storyPack(+k);
       if(!Array.isArray(pack)) continue;
       list.forEach((foe,i)=>{
         if(pack[i]) foe.hp=limit(pack[i].hp,0,foe.max);
@@ -133,7 +165,7 @@ const quests={
   radio:{
     name:'Мёртвая частота',
     offer:'Услышал твой голос за три дня до посадки. Четыре дрона в лесу глушат конец сообщения. Сними помехи, и я узнаю, о чём ты нас предупреждал.',
-    goal:'Отключи четырёх дронов в лесу',
+    goal:'Уничтожь четырёх врагов в лесу',
     reward:'Урон +8  ·  3 аптечки',
     answer:'«Не ходи в долину». Вот твои последние слова. Возьми усилитель. Мы оба знаем, что ты всё равно пойдёшь.',
     after:'Частота чистая. Она по-прежнему передаёт только твоё дыхание.',
@@ -216,7 +248,8 @@ const finished=id=>stateOf(id)===2;
 const host=id=>npcs.find(n=>n.id===id);
 const pack=z=>p.visited[z] || [];
 const alive=z=>pack(z).filter(e=>e.hp>0);
-const forestKills=()=>pack(1).filter(e=>e.hp<=0).length;
+const guards=z=>alive(z).filter(e=>e.core);
+const forestKills=()=>Math.min(4,p.forest||0);
 function remaining(id){
   return pickups.filter(item=>item.id===id && !p.found[item.key]);
 }
@@ -243,12 +276,12 @@ function task(id) {
   if(p.final) return {z:0,txt:'Сигнал передан. Экспедиция завершена'};
   if(!p.done){
     if(!p.quest && !pack(1).length && !pack(2).length) return {z:0,txt:'Подойди к Галео в космопорту'};
-    if(forestKills()<4 && p.zone!==2) return {z:1,txt:'Отключи дронов • Тесла-лес  '+forestKills()+'/4'};
+    if(forestKills()<4 && p.zone!==2) return {z:1,txt:'Очисти частоту • Тесла-лес  '+forestKills()+'/4'};
     return {z:2,txt:'Победи архивного стража • Город поэтов'};
   }
   const z=[3,4,5,6].find(i=>!p.cleared[i]);
   if(!z) return {z:0,txt:'Экспедиция завершена'};
-  const num=alive(z).length;
+  const num=guards(z).length;
   return {z,txt:p.zone===z && num?'Отключи охрану • осталось '+num:'Запусти терминал • '+regions[z][1]};
 }
 function guidance(){

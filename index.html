@@ -10,7 +10,7 @@
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Гиперион · Сигнал из будущего</title>
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 <link rel="preload" as="image" href="art/pilgrims.webp">
 </head>
 <body>
@@ -44,11 +44,14 @@
     <div class="stat" id="resource"><i><svg><use id="resourceIcon" href="#shield"/></svg></i><div><span id="resourceFill"></span><b id="resourceText"></b></div></div>
    </div>
   </div>
+  <button id="experience" aria-label="Прокачка героя"><i id="xpFill"></i><strong id="xpText"></strong></button>
   <div id="place"><small id="district"></small><strong id="zoneName"></strong></div>
   <canvas id="radar" width="224" height="126" aria-label="Ближайшие объекты"></canvas>
   <div id="exits"></div>
   <div id="joystick" role="group" aria-label="Джойстик движения"><div id="stick"><svg><use href="#star"/></svg></div></div>
   <div id="actions">
+   <button id="cast" class="medal" aria-label="Навык"><svg><use id="skillIcon" href="#star"/></svg><b id="cooldown"></b><span id="skillName"></span></button>
+   <button id="cell" class="medal" aria-label="Заряд"><svg><use href="#spell"/></svg><span id="charges"></span></button>
    <button id="heal" class="medal" aria-label="Аптечка"><svg><use href="#flask"/></svg><span id="pots"></span></button>
    <button id="talk" class="medal" aria-label="Действие"><svg><use id="actIcon" href="#speech"/></svg><span id="actName">Действие</span></button>
    <button id="attack" class="medal" aria-label="Клинок"><svg><use id="weapon" href="#sword"/></svg></button>
@@ -58,8 +61,8 @@
  <div class="veil" id="veil" hidden>
   <section id="menu" class="panel" hidden role="dialog" aria-label="Пауза">
    <div class="toolbar">
-    <div class="brand"><svg><use href="#star"/></svg>Гиперион <small>v0.20</small></div>
-    <nav id="tabs"><button data-tab="atlas">Карта</button><button data-tab="journal">Задания</button><button data-tab="settings">Настройки</button></nav>
+    <div class="brand"><svg><use href="#star"/></svg>Гиперион <small>v0.21</small></div>
+    <nav id="tabs"><button data-tab="atlas">Карта</button><button data-tab="heroPage">Герой</button><button data-tab="inventory">Рюкзак</button><button data-tab="journal">Задания</button><button data-tab="settings">Настройки</button></nav>
     <button class="gilt" id="resume">Продолжить</button>
    </div>
    <div class="page" id="atlas">
@@ -68,13 +71,19 @@
      <div class="eyebrow" id="mapStatus"></div>
      <h2 id="mapTitle"></h2>
      <p id="mapInfo"></p>
-     <div id="local"><canvas id="mini" width="300" height="150" aria-label="Мини-карта"></canvas><span id="stats"></span></div>
+     <div id="travel"></div><div id="local"><canvas id="mini" width="300" height="150" aria-label="Мини-карта"></canvas><span id="stats"></span></div>
     </div>
+   </div>
+   <div class="page" id="heroPage" hidden><div id="attributes"></div><div id="talents"></div></div>
+   <div class="page" id="inventory" hidden>
+     <div class="locker"><div id="pockets"></div><div id="goods"></div></div>
+     <article id="detail"></article>
    </div>
    <div class="page" id="journal" hidden><div id="questList"></div><article id="brief"></article></div>
    <div class="page" id="settings" hidden>
     <div id="sliders"></div>
     <div class="options">
+     <button id="difficulty"></button>
      <button id="classToggle"></button>
      <button id="full">Во весь экран</button>
      <button id="defaults">Сбросить настройки</button>
@@ -82,7 +91,7 @@
      <button id="reset">Новая игра</button>
      <small id="offline">Загрузка ресурсов…</small>
      <small id="installTip" hidden>В Safari выбери «Поделиться» → «На экран Домой». Запускай игру с иконки.</small>
-     <small>WASD или стрелки • пробел — атака • E — действие • Q — лечение • Esc — пауза</small>
+     <small>WASD или стрелки • пробел — атака • E — действие • R — навык • Q — лечение • F — заряд • I — рюкзак • C — герой • Esc — пауза</small>
     </div>
    </div>
   </section>
@@ -100,11 +109,14 @@
  <div id="loading"><svg><use href="#star"/></svg><span>Гиперион</span><button hidden id="retry">Повторить загрузку</button></div>
 </main>
 <aside id="rotateGate"><svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><rect x="13" y="31" width="70" height="38" rx="6"/><path d="M27 21Q49 0 71 21M58 21H71V8M69 80Q45 97 25 80m0 12V80h12M21 46v8"/><use href="#star" x="32" y="34" width="32" height="32" stroke="none"/></svg><h1>Поверни телефон</h1><p>Игра идёт в горизонтальном режиме</p></aside>
-<script defer src="campaign.js?v=20"></script>
-<script defer src="engine.js?v=20"></script>
-<script defer src="model.js?v=20"></script>
-<script defer src="landscape.js?v=20"></script>
-<script defer src="paint.js?v=20"></script>
-<script defer src="ui.js?v=20"></script>
+<script defer src="campaign.js?v=21"></script>
+<script defer src="arsenal.js?v=21"></script>
+<script defer src="engine.js?v=21"></script>
+<script defer src="combat.js?v=21"></script>
+<script defer src="model.js?v=21"></script>
+<script defer src="landscape.js?v=21"></script>
+<script defer src="paint.js?v=21"></script>
+<script defer src="camp.js?v=21"></script>
+<script defer src="ui.js?v=21"></script>
 </body>
 </html>

@@ -330,14 +330,14 @@ const Figures=(()=>{
     return {image,x:(x-middle)/ratio,y:(y-base)/ratio,w:w/ratio,h:h/ratio};
   }
   function draw(g,id,angle,cycle,run=false,strike=-1,monster=false){
-    const turns=monster?16:32,phases=run?16:12;
-    const d=Math.round(angle*turns/(2*PI)),frame=Math.floor(cycle*phases/(2*PI))%phases;
+    const turns=monster?12:32,phases=monster?(run?8:6):run?16:12;
+    const d=(Math.round(angle*turns/(2*PI))%turns+turns)%turns,frame=Math.floor(cycle*phases/(2*PI))%phases;
     const hit=strike<0?-1:Math.round(strike*12);
     const key=[monster,id,d,frame,run,hit].join('.');
     let f=cache.get(key);
     if(!f){
       let image;
-      if(cache.size>=56){
+      if(cache.size>=108){
         const first=cache.keys().next().value;
         image=cache.get(first).image;
         cache.delete(first);

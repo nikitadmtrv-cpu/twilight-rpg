@@ -127,10 +127,10 @@ function radar(){
   g.globalAlpha=1;
   g.strokeStyle='#fff0d385';g.lineWidth=1.5;
   g.strokeRect(cx-width/zoom*scale/2,cy-(height/2+unit*46)*scale/zoom,width/zoom*scale,height/zoom*scale);
-  for(const o of [...objectsHere(),...alive(z),p]){
+  for(const o of [...alive(z),...objectsHere(),...p.drops,...(p.loss?[p.loss]:[]),p]){
     const [x,y]=at(o);
-    g.beginPath();g.arc(x,y,o===p?5.7:o.boss?5:4,0,TAU);
-    g.fillStyle=o===p?'#f9ffff':o.type==='npc'?'#ffe184':o.type?'#56ffec':'#ff5959';
+    g.beginPath();g.arc(x,y,o===p?5.7:o.boss||o.elite?5:3.65,0,TAU);
+    g.fillStyle=o===p?'#f9ffff':o===p.loss?'#ffcd58':o.item?glints[o.item.tier]:o.hunt?'#ef9bff':o.elite?'#ff9427':o.type==='npc'?'#ffe184':o.type?'#56ffec':'#ff5959';
     g.fill();g.lineWidth=1.5;g.strokeStyle='#0d0815';g.stroke();
   }
 }
