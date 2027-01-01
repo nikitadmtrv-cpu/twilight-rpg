@@ -261,11 +261,65 @@ $('full').onclick=async()=>{
 $('full').hidden=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 document.addEventListener('fullscreenchange',()=>str('full',document.fullscreenElement?'Выйти из полного экрана':'Во весь экран'));
 const base=$('joystick'),blade=$('attack');
+const stage=$('play'),hud=$('hud');
+const touchOptions={capture:true,passive:false};
+const stopGesture=e=>{if(e.cancelable)e.preventDefault()};
+
+// The stick and blade use pointer capture. Suppress native page gestures, not
+// the pointer events needed by two independent fingers. Menus keep native taps
+// and vertical scrolling, including the settings sliders.
+for(const type of ['gesturestart','gesturechange','gestureend','dblclick']){
+  document.addEventListener(type,stopGesture,touchOptions);
+}
+document.addEventListener('wheel',e=>{
+  if(e.ctrlKey&&!frozen())stopGesture(e);
+},touchOptions);
+const capturedTaps=new Set();
+function gameTouch(e){
+  const field=e.target===stage||hud.contains(e.target);
+  if(!field){
+    if(e.touches.length>1)stopGesture(e);
+    return;
+  }
+  stopGesture(e);
+  if(e.type==='touchmove')return;
+  // If the start was cancelled, some browsers deliver a non-cancelable
+  // touchend without a click. Forward one tap, even with another finger down.
+  const button=e.target.closest('button');
+  if(!button||button===blade||!hud.contains(button))return;
+  let activate=false;
+  for(const t of e.changedTouches){
+    if(e.type==='touchstart'){
+      if(e.cancelable)capturedTaps.add(t.identifier);
+      continue;
+    }
+    const captured=capturedTaps.delete(t.identifier);
+    if(e.type!=='touchend'||(!captured&&!e.cancelable)||frozen())continue;
+    const r=button.getBoundingClientRect();
+    if(t.clientX>=r.left&&t.clientX<=r.right&&t.clientY>=r.top&&t.clientY<=r.bottom)activate=true;
+  }
+  if(activate)button.click();
+}
+for(const type of ['touchstart','touchmove','touchend','touchcancel']){
+  document.addEventListener(type,gameTouch,touchOptions);
+}
+
+// Some browsers can restore a previously magnified visual viewport. Keep the
+// entire stage (world and HUD) in that viewport without changing camera units.
+let pageScale=1;
+function alignStage(){
+  const v=window.visualViewport;
+  pageScale=v&&v.scale>1.001?v.scale:1;
+  stage.style.transform=pageScale===1?'':'translate('+v.offsetLeft+'px,'+v.offsetTop+'px) scale('+(1/pageScale)+')';
+}
+for(const type of ['resize','scroll'])window.visualViewport?.addEventListener(type,alignStage);
+addEventListener('pageshow',alignStage);
+alignStage();
 function steer(e){
   const r=base.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
   const d=Math.hypot(x,y)||.001,radius=r.width*.29,strength=limit((d/radius-.1)/.9,0,1);
   const scale=Math.min(1,radius/d);
-  $('stick').style.transform='translate('+x*scale+'px,'+y*scale+'px)';
+  $('stick').style.transform='translate('+x*scale*pageScale+'px,'+y*scale*pageScale+'px)';
   joy.x=x/d*strength;joy.y=y/d*strength;
 }
 base.onpointerdown=e=>{
@@ -302,11 +356,11 @@ addEventListener('keydown',e=>{
   }
 });
 addEventListener('keyup',e=>keys.delete(keymap[e.code]));
-function suspend(){stopInput();save()}
+function suspend(){capturedTaps.clear();stopInput();save()}
 addEventListener('blur',suspend);addEventListener('pagehide',suspend);
 document.addEventListener('visibilitychange',suspend);
-portrait.addEventListener('change',()=>{suspend();fit()});
-addEventListener('resize',fit);
+portrait.addEventListener('change',()=>{suspend();alignStage();fit()});
+addEventListener('resize',()=>{alignStage();fit()});
 let last=0;
 function loop(t){
   const dt=last?Math.min(.08,(t-last)/1000):0;last=t;

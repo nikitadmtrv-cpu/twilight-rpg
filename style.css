@@ -9,7 +9,10 @@
 [hidden],.symbols{display:none!important}
 html,body,#play,#world,.hud,#loading,#rotateGate,.veil{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden}
 html,body{background:var(--ink);color:var(--paper);font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;touch-action:none}
-#play,#world,.hud{height:100dvh}
+#play,#world,.hud{height:100dvh;touch-action:none}
+#play{transform-origin:0 0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#joystick *,#hud button *{pointer-events:none}
 #world{pointer-events:none}
 #radar{position:absolute;top:calc(var(--top) + clamp(47px,10vh,62px));right:var(--right);width:clamp(86px,11vw,148px);height:auto;box-shadow:0 1px 5px #0e071a;opacity:.87;border:1px solid #cd9958;pointer-events:none}
 @media(max-height:345px){#radar{width:74px;top:calc(var(--top) + 42px)}}
