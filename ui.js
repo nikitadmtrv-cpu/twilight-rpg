@@ -86,7 +86,7 @@ function interact(){
   const o=nearby();
   if(!o) return pause('journal');
   if(o.type==='npc')converse(o);
-  else if(o===terminal)activate();
+  else if(o?.type==='terminal')activate();
   else take(o);
 }
 function defeat(){
@@ -119,39 +119,33 @@ function drawHUD(){
   str('pots',String(p.pots));
   str('district','ГИПЕРИОН  ✦  УР. '+p.level);
   $('attack').classList.toggle('swinging',flash>0);
-  const o=nearby(),guide=guidance(),low=p.y>H*.78;
-  $('hud').classList.toggle('low',low);
+  const o=nearby(),guide=guidance(),q=local(p,p.zone);
+  radar();
   $('talk').classList.toggle('ready',!!o);
-  const action=!o?'Задания':o.type==='npc'?'Говорить':o===terminal?'Открыть':'Взять';
+  const action=!o?'Задания':o.type==='npc'?'Говорить':o?.type==='terminal'?'Открыть':'Взять';
   str('actName',action);
   $('talk').setAttribute('aria-label',action);
   $('actIcon').setAttribute('href',o&&o.type!=='npc'?'#star':'#speech');
   str('msg',time<until?notice:o&&o.type==='npc'?'◇  '+o.name+'  ·  '+quests[o.id].name:
-    o&&o.type==='item'?'◇  '+o.label:o===terminal?'◇  '+messages[p.zone][0]:guide.txt);
+    o&&o.type==='item'?'◇  '+o.label:o?.type==='terminal'?'◇  '+messages[p.zone][0]:guide.txt);
   $('msg').classList.toggle('award',time<until||!!o);
   for(const dir of Object.keys(compass)){
     const el=$('to-'+dir);if(!el)continue;
     const [dx,dy]=compass[dir];
-    const d=dx?(dx>0?1-p.x/W:p.x/W):(dy>0?1-p.y/H:p.y/H);
+    const d=dx?(dx>0?1-q.x:q.x):(dy>0?1-q.y:q.y);
     el.classList.toggle('tracked',guide.dir===dir);
-    el.classList.toggle('reveal',d<(dy?.28:.2) || (p.zone===0 && d>=.25));
-    el.style.opacity=d<(dy?.19:.1)?'.32':'1';
+    const next=neighbor(p.zone,dir),locked=!!gate(next);
+    el.classList.toggle('reveal',d<.24||p.zone===0);
+    el.style.opacity=d>.64&&guide.dir!==dir?'.28':'1';
+    if(locked!==el.classList.contains('locked')){
+      el.classList.toggle('locked',locked);
+      el.querySelector('use').setAttribute('href',locked?'#lock':'#arrow');
+    }
   }
 }
-async function onEnter(){
-  const z=p.zone;
-  loadingZone=true;until=0;nextHud=0;
-  syncClass();exits();str('zoneName',regions[z][0]);
-  if(!art[z]){
-    $('loading').hidden=false;
-    try{await texture(z)}catch{return failed()}
-  }
-  $('scene').style.backgroundImage='url("art/'+z+'.webp")';
-  $('loading').hidden=true;loadingZone=false;
-  for(const dir of Object.keys(compass)){
-    const next=neighbor(z,dir);
-    if(next>=0)texture(next).catch(()=>{delete textures[next]});
-  }
+function onEnter(){
+  until=0;nextHud=0;
+  syncClass();exits();str('zoneName',regions[p.zone][0]);
   drawHUD();
 }
 function showMap(z=p.zone){
@@ -295,7 +289,7 @@ portrait.addEventListener('change',()=>{suspend();fit()});
 addEventListener('resize',fit);
 let last=0;
 function loop(t){
-  const dt=Math.min(.055,(t-last)/1000);last=t;
+  const dt=last?Math.min(.08,(t-last)/1000):0;last=t;
   if(!frozen()){
     step(dt);draw();
     if(t>nextHud){nextHud=t+75;drawHUD()}
@@ -311,8 +305,9 @@ $('retry').onclick=()=>location.reload();
 async function start(){
   fit();sliders();
   try{
-    await Promise.all(['pilgrims','guardians',p.zone].map(texture));
-    await onEnter();draw();if(p.hp<=0)defeat();
+    await Promise.all(['pilgrims','bridge','sky',...grid.flat()].map(texture));
+    $('loading').hidden=true;loadingZone=false;
+    onEnter();draw();if(p.hp<=0)defeat();
     requestAnimationFrame(loop);
   }catch(err){console.error(err);failed()}
 }

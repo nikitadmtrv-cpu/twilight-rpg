@@ -1,7 +1,7 @@
-const CACHE='twilight-v19';
+const CACHE='twilight-v20';
 const FILES=['./','./index.html','./manifest.webmanifest','./icon.svg','./icon-192.png',
-  ...['style.css','campaign.js','engine.js','paint.js','ui.js'].map(f=>'./'+f+'?v=19'),
-  ...[0,1,2,3,4,5,6,7,8,'pilgrims','guardians'].map(f=>'./art/'+f+'.webp')];
+  ...['style.css','campaign.js','engine.js','model.js','landscape.js','paint.js','ui.js'].map(f=>'./'+f+'?v=20'),
+  ...[0,1,2,3,4,5,6,7,8,'pilgrims','bridge','sky'].map(f=>'./art/'+f+'.webp')];
 self.addEventListener('install',e=>e.waitUntil(
   caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())
 ));

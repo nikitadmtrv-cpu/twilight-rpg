@@ -30,8 +30,8 @@ function save(){
 }
 let storageError=false;
 const effects=[],keys=new Set(),joy={id:null,x:0,y:0};
-let angle=0,look=1,walk=0,moving=false,flash=0,cool=0,edgeWait=0,swingLength=.32,
-    sinceHit=10,injury=0,warp=0,time=0,hold=false,invincible=.8,castLength=0;
+let angle=.7,yaw=.7,walk=0,moving=false,flash=0,cool=0,blockDelay=0,swingLength=.32,
+    sinceHit=10,injury=0,time=0,hold=false,invincible=.8,castLength=0;
 function burst(o,color,number=''){
   effects.push({x:o.x,y:o.y,color,age:0,number});
 }
@@ -50,47 +50,53 @@ function clearMotion(){
   effects.length=0;
   sinceHit=10;
   invincible=1.2;
-  edgeWait=.34;
+  blockDelay=0;
 }
-function enter(z,dir){
-  const [x,y]=compass[dir];
-  const start=pos(x===1?7:x===-1?93:limit(100*p.x/W,42,58),
-                  y===1?18:y===-1?85:limit(100*p.y/H,48,55));
-  p.zone=z;Object.assign(p,start);
-  p.visited[z]??=spawn(z);
-  for(const e of pack(z)){ e.wind=0; e.cd=.6 }
-  clearMotion();
-  if(x) look=x;
-  warp=.25;
-  onEnter();
-  save();
-}
-function tryEdge(dir){
-  const next=neighbor(p.zone,dir);
-  const reason=gate(next);
-  if(reason){
-    edgeWait=1.2;
-    say(reason,1.4);
-    return false;
+// One connected floor. The four long, narrow arms join the neighbours' arms.
+// Directional input slides along each sloping boundary toward the road.
+const THROAT=.062;
+function move(actor,dx,dy){
+  const hero=actor===p,z=p.zone,base=origins[z];
+  const ox=actor.x-base.x-W*.5,oy=actor.y-base.y-H*.5;
+  let x=ox+dx,y=oy+dy;
+  const ax=Math.abs(x)/W,ay=Math.abs(y)/H,excess=ax+ay-.5-THROAT;
+  // Slide along the bevel to the lip of a bridge. Never pull an actor
+  // already on a bridge back to the island when they touch a railing.
+  if(excess>0 && ax>THROAT+1e-9 && ay>THROAT+1e-9 &&
+      ((Math.abs(ox)<=W*.5 && Math.abs(oy)<=H*.5) || (ax<=.5 && ay<=.5))){
+    const k=W/(PITCH*H);
+    const u=limit(ax-excess/(1+k*k),THROAT,.5);
+    x=Math.sign(x)*u*W;
+    y=Math.sign(y)*(.5+THROAT-u)*H;
   }
-  enter(next,dir);
-  return true;
-}
-// The bevels follow the four painted corners. Slide into the opening even on a diagonal.
-function move(unit,dx,dy){
-  const hero=unit===p;
-  let x=limit((unit.x+dx)/W,hero?.016:.06,hero?.984:.94);
-  let y=limit((unit.y+dy)/H,hero?.112:.17,hero?.955:.89);
-  const vx=Math.abs(x-.5), vy=Math.abs(y-.515);
-  const edge=vx+.82*vy-.524;
-  if(edge>0){
-    const k=Math.abs(dx)>Math.abs(dy)*.85;
-    // Lose a portion of the step along the blocked axis, so corners never trap a unit.
-    const alongX=k?.22:.86;
-    x-=Math.sign(x-.5)*edge*alongX;
-    y-=Math.sign(y-.515)*edge*(1-alongX)/.82;
+  const side=Math.abs(x)/W>=Math.abs(y)/H;
+  const along=Math.abs(side?x:y),half=(side?W:H)*.5;
+  if(along>=half-58){
+    const dir=side?(x>0?'right':'left'):(y>0?'down':'up');
+    const next=neighbor(z,dir),reason=gate(next);
+    const stop=(!hero||next<0)?half-58:half+(side?GX:GY)/2-92;
+    if(reason&&hero&&along>=stop&&!blockDelay){
+      say(reason,1.5);blockDelay=1.7;
+    }
+    // Open paths have no discontinuity at the centre line.
+    if(side){
+      if(reason||!hero)x=limit(x,-stop,stop);
+      if(along>=half)y=limit(y,-H*THROAT,H*THROAT);
+    }else{
+      if(reason||!hero)y=limit(y,-stop,stop);
+      if(along>=half)x=limit(x,-W*THROAT,W*THROAT);
+    }
   }
-  unit.x=x*W;unit.y=y*H;
+  actor.x=base.x+W*.5+x;
+  actor.y=base.y+H*.5+y;
+  if(!hero)return;
+  const next=regionAt(p);
+  if(next!==z){
+    p.zone=next;
+    p.visited[next]??=spawn(next);
+    // No camera cut, control reset, healing, or position change at a district boundary.
+    onEnter();save();
+  }
 }
 function attack(){
   if(frozen() || cool>0 || p.hp<=0) return;
@@ -106,8 +112,8 @@ function attack(){
   castLength=hits.length?distance(p,hits[0]):range;
   if(hits.length){
     const e=hits[0];
-    angle=Math.atan2((e.y-p.y)*.84,e.x-p.x);
-    if(Math.abs(e.x-p.x)>10) look=e.x>=p.x?1:-1;
+    angle=Math.atan2(e.y-p.y,e.x-p.x);
+    yaw=angle;
   }
   for(const e of hits){
     const damage=power();
@@ -154,16 +160,17 @@ function hurt(e){
 }
 function revive(){
   restore();p.pots=Math.max(p.pots,1);
-  p.zone=0;Object.assign(p,pos(42,56));p.visited[0]??=[];
+  p.zone=0;Object.assign(p,pos(43,53));p.visited[0]??=[];
   clearMotion();onEnter();save();
 }
 function resetCampaign(){
   p=fresh();p.visited[0]=[];
-  clearMotion();look=1;angle=0;onEnter();save();
+  clearMotion();yaw=angle=.7;onEnter();save();
 }
 function stepFoes(dt){
   const foes=alive(p.zone);
   for(const e of foes){
+    const fromX=e.x, fromY=e.y;
     e.cd=Math.max(0,e.cd-dt);
     e.hurt=Math.max(0,(e.hurt||0)-dt);
     const d=distance(p,e),reach=e.boss?158:111;
@@ -181,6 +188,8 @@ function stepFoes(dt){
       const speed=cfg.enemySpeed*dt*(e.boss?1.45:1.95);
       move(e,(p.x-e.x)/d*speed,(p.y-e.y)/d*speed);
     }
+    e.stride=(e.stride||0)+Math.hypot(e.x-fromX,e.y-fromY);
+    e.moving=Math.abs(e.x-fromX)+Math.abs(e.y-fromY)>.02;
     for(const o of foes){
       if(o===e)continue;
       const dd=distance(e,o);
@@ -191,10 +200,10 @@ function stepFoes(dt){
 function step(dt){
   if(frozen()||p.hp<=0) return;
   time+=dt;
-  edgeWait=Math.max(0,edgeWait-dt);
+  blockDelay=Math.max(0,blockDelay-dt);
   invincible=Math.max(0,invincible-dt);
   cool=Math.max(0,cool-dt);flash=Math.max(0,flash-dt);
-  warp=Math.max(0,warp-dt);injury=Math.max(0,injury-dt);
+  injury=Math.max(0,injury-dt);
   for(let i=effects.length-1;i>=0;i--){
     effects[i].age+=dt;
     if(effects[i].age>.62) effects.splice(i,1);
@@ -207,19 +216,16 @@ function step(dt){
   if(joy.id!==null){dx=joy.x;dy=joy.y}
   moving=!!(dx||dy);
   if(moving){
-    const velocity=cfg.speed*dt*2/Math.max(1,Math.hypot(dx,dy));
-    if(!flash){
-      angle=Math.atan2(dy,dx);
-      if(Math.abs(dx)>.07)look=dx>0?1:-1;
-    }
-    walk+=Math.hypot(dx,dy)*velocity;
-    move(p,dx*velocity,dy*velocity/.84);
-    if(!edgeWait){
-      const dir=dx>0&&p.x>=W*.98?'right':dx<0&&p.x<=W*.02?'left':
-        dy<0&&p.y<=H*.116?'up':dy>0&&p.y>=H*.95?'down':null;
-      if(dir&&tryEdge(dir))return;
-    }
+    const velocity=cfg.speed*dt*2.25/Math.max(1,Math.hypot(dx,dy));
+    const ox=p.x,oy=p.y;
+    move(p,dx*velocity,dy*velocity/PITCH);
+    const stride=Math.hypot(p.x-ox,(p.y-oy)*PITCH);
+    moving=stride>.01;
+    walk+=stride;
+    if(!flash&&moving)angle=Math.atan2(p.y-oy,p.x-ox);
   }
+  const delta=angle-yaw;
+  yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*19);
   if(hold||keys.has('attack'))attack();
   stepFoes(dt);
 }

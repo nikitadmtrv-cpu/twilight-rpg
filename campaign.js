@@ -1,6 +1,7 @@
 'use strict';
 // The original campaign IDs are also the keys used by v0.18 saves.
-const W = 2560, H = 1600;
+// Ground units. A region is a portion of one continuous coordinate system.
+const W=3200, H=2300, GX=1060, GY=1470, PITCH=.68;
 const regions = [
   ['Космопорт Китса','Космопорт','#ffb154','искры'],
   ['Лес тесла-деревьев','Тесла-лес','#5affdb','разряды'],
@@ -21,10 +22,20 @@ function neighbor(z, dir) {
   const [dx,dy] = compass[dir];
   return grid[row+dy]?.[col+dx] ?? -1;
 }
-const pos = (x,y) => ({x:W*x/100,y:H*y/100});
+const origins=regions.map((_,z)=>{
+  const row=grid.findIndex(r=>r.includes(z)),col=grid[row].indexOf(z);
+  return {x:col*(W+GX),y:row*(H+GY)};
+});
+const pos=(x,y,z=0)=>({x:origins[z].x+W*x/100, y:origins[z].y+H*y/100});
+const local=(o,z)=>({x:(o.x-origins[z].x)/W,y:(o.y-origins[z].y)/H});
+function regionAt(o){
+  const col=limit(Math.floor((o.x+GX/2)/(W+GX)),0,2);
+  const row=limit(Math.floor((o.y+GY/2)/(H+GY)),0,2);
+  return grid[row][col];
+}
 const limit = (a,min,max) => Math.max(min,Math.min(max,a));
-const distance = (a,b) => Math.hypot(a.x-b.x,(a.y-b.y)*.84);
-const terminal = {...pos(77,53),type:'terminal',label:'Терминал'};
+const distance = (a,b) => Math.hypot(a.x-b.x,(a.y-b.y)*PITCH);
+const terminals=regions.map((_,z)=>({...pos(77,53,z),type:'terminal',label:'Терминал',z}));
 const messages = {
   3:['Маршрут паломников','В журнале семь имён и восемь отпечатков голоса. Восьмой принадлежит тебе. Запись сделана за три дня до твоей высадки.'],
   4:['Ошибка прогноза','Техноцентр просчитал миллионы маршрутов. Во всех ты погибаешь по пути сюда. У самого короткого прогноза стоит твоя подпись.'],
@@ -42,10 +53,10 @@ function spawn(z) {
     6:[[27,50,180,1,'Металлический фантом'],[50,72,180,2,'Временное эхо'],[49,33,170,3,'Металлический фантом'],[68,55,520,7,'Зверь из будущего',true]]
   };
   return (packs[z]||[]).map(([x,y,hp,sprite,name,boss=false]) =>
-    ({...pos(x,y),hp,max:hp,sprite,name,boss,cd:.5,wind:0}));
+    ({...pos(x,y,z),hp,max:hp,sprite,name,boss,cd:.5,wind:0}));
 }
 function fresh() {
-  return {...pos(42,56),mapRevision:3,hp:100,max:100,heroClass:'warrior',mp:100,cp:60,
+  return {...pos(43,53),mapRevision:4,hp:100,max:100,heroClass:'warrior',mp:100,cp:60,
     level:1,xp:0,gold:0,pots:3,kills:0,quest:0,zone:0,weapon:0,done:false,chapter:0,
     cleared:{},final:false,visited:{},jobs:{},found:{},track:'main',stars:0,ending:''};
 }
@@ -53,7 +64,7 @@ function restored(s) {
   if(!s || !Number.isFinite(s.x) || !Number.isFinite(s.y) || !regions[s.zone] || !(s.level>=1)) return fresh();
   const a = {...fresh(),...s};
   // Keep defeated enemies, boss/terminal flags, inventory and class when moving to the new arenas.
-  if(s.mapRevision!==3) {
+  if(!(s.mapRevision>=3)) {
     const old = {...(s.visited||{})};
     if(Array.isArray(s.enemies)) old[s.zone]=s.enemies;
     a.visited={};
@@ -66,13 +77,24 @@ function restored(s) {
       });
       a.visited[k]=list;
     }
-    Object.assign(a,s.zone===0?pos(42,56):pos(50,84));
-    a.mapRevision=3;
+    Object.assign(a,pos(s.zone===0?43:50,s.zone===0?53:79,s.zone));
     a.jobs.radio=limit(a.quest||0,0,2);
     // Old saves beyond a gate must retain a way back.
     if(a.zone>=3 && a.zone<=6) a.done=true;
     for(let i=3;i<a.zone && i<=5;i++) a.cleared[i]=true;
   }
+  if(s.mapRevision===3){
+    // v0.19 saved local coordinates. Convert once, including the living patrols.
+    const upgrade=(obj,z)=>{
+      const dest=pos(limit(obj.x/25.6,6,94),limit(obj.y/16,7,93),z);
+      Object.assign(obj,dest);
+    };
+    upgrade(a,s.zone);
+    for(const [id,list] of Object.entries(a.visited)) if(origins[id]&&Array.isArray(list)){
+      for(const e of list)upgrade(e,+id);
+    }
+  }
+  a.mapRevision=4;
   delete a.enemies;
   return a;
 }
@@ -98,14 +120,14 @@ function pathTo(z,to) {
 }
 const npcs=[
   ['radio',0,54,54,'Галео','Связной Гегемонии'],
-  ['coil',0,31,69,'Рин','Механик причала'],
+  ['coil',0,32,63,'Рин','Механик причала'],
   ['stars',7,27,56,'Вея','Астроном'],
   ['letter',8,33,46,'Омар','Почтальон'],
   ['lotus',8,64,66,'Ива','Смотрительница сада'],
   ['poem',2,26,58,'Дион','Последний поэт'],
   ['pulse',4,26,53,'Ноль','Беглый прогнозист'],
   ['echo',5,68,67,'Тея','Слепая провидица']
-].map(([id,z,x,y,name,role],i)=>({id,z,...pos(x,y),name,role,sprite:8+i,type:'npc'}));
+].map(([id,z,x,y,name,role],i)=>({id,z,...pos(x,y,z),name,role,sprite:8+i,type:'npc'}));
 
 const quests={
   radio:{
@@ -187,7 +209,7 @@ const pickups=[
   ['stars',7,50,33,'I'],['stars',7,40,69,'II'],['stars',7,67,56,'III'],
   ['poem',7,69,35,'Лист'],['poem',3,67,32,'Лист'],
   ['echo',5,34,34,'Зеркало'],['echo',8,48,72,'Зеркало']
-].map(([id,z,x,y,label],i)=>({id,z,...pos(x,y),label,type:'item',key:'item'+i}));
+].map(([id,z,x,y,label],i)=>({id,z,...pos(x,y,z),label,type:'item',key:'item'+i}));
 const starOrder=['II','I','III'];
 const stateOf=id=>p.jobs[id]||0;
 const finished=id=>stateOf(id)===2;
@@ -236,17 +258,17 @@ function guidance(){
   if(!steps) return {txt:gate(t.z)};
   return {dir:steps[0],txt:t.txt};
 }
-function objectsHere(){
-  const list=npcs.filter(n=>n.z===p.zone);
-  if(messages[p.zone]) list.push(terminal);
+function objectsHere(z=p.zone){
+  const list=npcs.filter(n=>n.z===z);
+  if(messages[z]) list.push(terminals[z]);
   for(const i of pickups){
-    if(i.z!==p.zone || stateOf(i.id)!==1 || p.found[i.key]) continue;
+    if(i.z!==z || stateOf(i.id)!==1 || p.found[i.key]) continue;
     list.push(i);
   }
   return list;
 }
 function nearby(){
-  return objectsHere().filter(o=>distance(o,p)<(o===terminal?230:198))
+  return objectsHere().filter(o=>distance(o,p)<(o.type==='terminal'?235:205))
     .sort((a,b)=>distance(a,p)-distance(b,p))[0];
 }
 function take(item){
